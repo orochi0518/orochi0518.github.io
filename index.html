@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>随手记 · 记账本</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root{
+  --bg:#f4f6fb; --card:#fff; --main:#4f7cff; --main-l:#eaf0ff;
+  --ink:#1c2333; --sub:#8a93a6; --line:#eef0f5;
+  --in:#22c55e; --out:#f97066; --radius:16px;
+}
+html,body{ height:100%; }
+body{
+  font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
+  background:var(--bg); color:var(--ink);
+  max-width:390px; margin:0 auto; min-height:100vh;
+  display:flex; flex-direction:column; overflow-x:hidden;
+}
+/* ===== 顶部 ===== */
+header{
+  background:linear-gradient(135deg,#4f7cff,#7b5cff);
+  color:#fff; padding:18px 16px 20px; border-radius:0 0 22px 22px;
+}
+header h1{ font-size:19px; font-weight:700; letter-spacing:.5px; }
+header .date{ font-size:12px; opacity:.85; margin-top:3px; }
+/* ===== 汇总卡 ===== */
+.summary{
+  margin:-14px 12px 12px; background:var(--card); border-radius:var(--radius);
+  padding:16px; display:flex; justify-content:space-between;
+  box-shadow:0 6px 20px rgba(31,45,80,.08);
+}
+.summary .item{ flex:1; text-align:center; }
+.summary .item+.item{ border-left:1px solid var(--line); }
+.summary .label{ font-size:11px; color:var(--sub); }
+.summary .num{ font-size:17px; font-weight:700; margin-top:4px; }
+.num.in{ color:var(--in);} .num.out{ color:var(--out);}
+/* ===== 主体 ===== */
+main{ flex:1; padding:0 12px 90px; }
+.section-title{
+  font-size:13px; color:var(--sub); margin:14px 2px 8px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.list{ display:flex; flex-direction:column; gap:8px; }
+.card{
+  background:var(--card); border-radius:var(--radius); padding:12px 14px;
+  display:flex; align-items:center; gap:12px;
+  box-shadow:0 2px 8px rgba(31,45,80,.05);
+}
+.card .icon{
+  width:40px; height:40px; border-radius:12px; background:var(--main-l);
+  display:flex; align-items:center; justify-content:center; font-size:19px; flex:none;
+}
+.card .info{ flex:1; min-width:0; }
+.card .name{ font-size:14px; font-weight:600; }
+.card .meta{ font-size:11px; color:var(--sub); margin-top:2px; }
+.card .amount{ font-size:15px; font-weight:700; }
+.card .amount.in{ color:var(--in);} .card .amount.out{ color:var(--out);}
+.card .del{ color:#c3c9d6; font-size:18px; padding:0 4px; }
+.empty{ text-align:center; padding:50px 20px; color:var(--sub); }
+.empty .big{ font-size:44px; margin-bottom:10px; }
+.empty p{ font-size:13px; line-height:1.8; }
+/* ===== 底部导航 ===== */
+nav{
+  position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+  width:100%; max-width:390px; background:#fff; border-top:1px solid var(--line);
+  display:flex; padding:8px 0 calc(8px + env(safe-area-inset-bottom));
+}
+nav .tab{
+  flex:1; text-align:center; font-size:11px; color:var(--sub); cursor:pointer;
+}
+nav .tab .ico{ font-size:20px; display:block; margin-bottom:2px; filter:grayscale(1); opacity:.55; }
+nav .tab.on{ color:var(--main); font-weight:600; }
+nav .tab.on .ico{ filter:none; opacity:1; }
+nav .tab.add .ico{
+  width:46px; height:46px; margin:-24px auto 2px; border-radius:50%;
+  background:linear-gradient(135deg,#4f7cff,#7b5cff); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:26px;
+  box-shadow:0 6px 16px rgba(79,124,255,.45); filter:none; opacity:1;
+}
+/* ===== 弹层 ===== */
+.mask{
+  position:fixed; inset:0; background:rgba(15,20,35,.45); z-index:50;
+  opacity:0; pointer-events:none; transition:.25s;
+}
+.mask.show{ opacity:1; pointer-events:auto; }
+.sheet{
+  position:fixed; left:50%; bottom:0; transform:translate(-50%,100%);
+  width:100%; max-width:390px; background:#fff; z-index:60;
+  border-radius:22px 22px 0 0; padding:18px 16px calc(20px + env(safe-area-inset-bottom));
+  transition:.3s cubic-bezier(.3,1,.4,1); max-height:88vh; overflow-y:auto;
+}
+.sheet.show{ transform:translate(-50%,0); }
+.sheet h3{ font-size:16px; text-align:center; margin-bottom:16px; }
+.seg{ display:flex; background:var(--bg); border-radius:12px; padding:4px; margin-bottom:16px; }
+.seg div{ flex:1; text-align:center; padding:9px; font-size:14px; border-radius:9px; color:var(--sub); }
+.seg div.on{ background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.field{ margin-bottom:14px; }
+.field label{ font-size:12px; color:var(--sub); display:block; margin-bottom:6px; }
+.field input, .field select{
+  width:100%; border:1px solid var(--line); border-radius:12px;
+  padding:12px 14px; font-size:15px; background:var(--bg); outline:none;
+}
+.field input:focus{ border-color:var(--main); background:#fff; }
+.cats{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.cats div{
+  text-align:center; padding:10px 0; border-radius:12px; background:var(--bg);
+  font-size:12px; color:var(--sub); border:1px solid transparent;
+}
+.cats div .e{ font-size:19px; display:block; margin-bottom:3px; }
+.cats div.on{ background:var(--main-l); color:var(--main); border-color:var(--main); font-weight:600; }
+.btn{
+  width:100%; border:none; margin-top:6px; padding:14px; border-radius:14px;
+  background:linear-gradient(135deg,#4f7cff,#7b5cff); color:#fff; font-size:16px; font-weight:600;
+}
+.btn.ghost{ background:var(--bg); color:var(--sub); margin-top:10px; }
+/* ===== 统计 ===== */
+.bar-wrap{ background:#fff; border-radius:var(--radius); padding:16px; box-shadow:0 2px 8px rgba(31,45,80,.05); }
+.bar-row{ margin-bottom:14px; }
+.bar-row:last-child{ margin-bottom:0; }
+.bar-top{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; }
+.bar-top .v{ font-weight:600; }
+.bar{ height:8px; background:var(--bg); border-radius:6px; overflow:hidden; }
+.bar i{ display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#4f7cff,#7b5cff); }
+.page{ display:none; }
+.page.on{ display:block; animation:fade .25s; }
+@keyframes fade{ from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:none;} }
+.toast{
+  position:fixed; left:50%; top:70px; transform:translateX(-50%) translateY(-20px);
+  background:rgba(28,35,51,.9); color:#fff; padding:10px 18px; border-radius:20px;
+  font-size:13px; z-index:99; opacity:0; transition:.3s; pointer-events:none;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💰 随手记</h1>
+  <div class="date" id="today"></div>
+</header>
+
+<!-- 页面1：首页 -->
+<div class="page on" id="page-home">
+  <div class="summary">
+    <div class="item"><div class="label">本月收入</div><div class="num in" id="sumIn">¥0.00</div></div>
+    <div class="item"><div class="label">本月支出</div><div class="num out" id="sumOut">¥0.00</div></div>
+    <div class="item"><div class="label">本月结余</div><div class="num" id="sumLeft">¥0.00</div></div>
+  </div>
+  <main>
+    <div class="section-title"><span>最近记录</span><span id="countTip"></span></div>
+    <div class="list" id="homeList"></div>
+  </main>
+</div>
+
+<!-- 页面2：统计 -->
+<div class="page" id="page-stat">
+  <main style="padding-top:16px">
+    <div class="section-title"><span>本月支出分类</span></div>
+    <div class="bar-wrap" id="statBars"></div>
+    <div class="section-title"><span>近 7 天支出</span></div>
+    <div class="bar-wrap" id="weekBars"></div>
+  </main>
+</div>
+
+<!-- 页面3：我的 -->
+<div class="page" id="page-me">
+  <main style="padding-top:16px">
+    <div class="card"><div class="icon">🎯</div><div class="info"><div class="name">月度预算</div><div class="meta">设置后首页会提示剩余可用</div></div></div>
+    <div class="field" style="margin-top:10px">
+      <input type="number" id="budgetInput" placeholder="输入本月预算金额，如 3000">
+    </div>
+    <button class="btn" onclick="saveBudget()">保存预算</button>
+    <div id="budgetTip" style="margin-top:12px"></div>
+    <div class="section-title"><span>数据管理</span></div>
+    <div class="card" onclick="exportData()"><div class="icon">⬇️</div><div class="info"><div class="name">导出 CSV</div><div class="meta">下载表格文件，可用 Excel 打开</div></div></div>
+    <div class="card" onclick="clearAll()"><div class="icon">🗑️</div><div class="info"><div class="name">清空所有数据</div><div class="meta">此操作不可恢复</div></div></div>
+    <div style="text-align:center;color:var(--sub);font-size:11px;margin-top:26px">数据保存在本机浏览器 · 刷新不丢失</div>
+  </main>
+</div>
+
+<nav>
+  <div class="tab on" data-p="home"><span class="ico">🏠</span>首页</div>
+  <div class="tab add" onclick="openSheet()"><span class="ico">＋</span></div>
+  <div class="tab" data-p="stat"><span class="ico">📊</span>统计</div>
+  <div class="tab" data-p="me"><span class="ico">👤</span>我的</div>
+</nav>
+
+<!-- 记一笔弹层 -->
+<div class="mask" id="mask" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <h3>记一笔</h3>
+  <div class="seg">
+    <div class="on" data-t="out" onclick="setType('out')">支出</div>
+    <div data-t="in" onclick="setType('in')">收入</div>
+  </div>
+  <div class="field">
+    <label>金额（元）</label>
+    <input type="number" id="amount" placeholder="0.00" step="0.01" inputmode="decimal">
+  </div>
+  <div class="field">
+    <label>分类</label>
+    <div class="cats" id="catBox"></div>
+  </div>
+  <div class="field">
+    <label>备注（可选）</label>
+    <input type="text" id="note" placeholder="例如：地铁通勤" maxlength="30">
+  </div>
+  <div class="field">
+    <label>日期</label>
+    <input type="date" id="date">
+  </div>
+  <button class="btn" onclick="save()">保存</button>
+  <button class="btn ghost" onclick="closeSheet()">取消</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 数据层：localStorage 持久化 ============ */
+const KEY='book_records_v1', BKEY='book_budget_v1';
+let records = JSON.parse(localStorage.getItem(KEY) || '[]');
+let type='out', cat='餐饮';
+
+const CATS={
+  out:[['餐饮','🍜'],['交通','🚌'],['购物','🛍️'],['居住','🏠'],['娱乐','🎮'],['医疗','💊'],['学习','📚'],['其他','📦']],
+  in:[['工资','💼'],['奖金','🎁'],['理财','📈'],['兼职','🧰'],['红包','🧧'],['其他','📦']]
+};
+
+function persist(){ localStorage.setItem(KEY, JSON.stringify(records)); }
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return '¥' + Number(n).toFixed(2); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1600); }
+
+/* ============ 渲染 ============ */
+function render(){
+  const ym = today().slice(0,7);
+  const month = records.filter(r=>r.date.startsWith(ym));
+  const si = month.filter(r=>r.type==='in').reduce((s,r)=>s+r.amount,0);
+  const so = month.filter(r=>r.type==='out').reduce((s,r)=>s+r.amount,0);
+  $('sumIn').textContent=fmt(si); $('sumOut').textContent=fmt(so);
+  $('sumLeft').textContent=fmt(si-so);
+  $('sumLeft').style.color = si-so>=0 ? 'var(--ink)' : 'var(--out)';
+
+  // 首页列表（最近 20 条）
+  const list = [...records].sort((a,b)=> b.date.localeCompare(a.date) || b.ts-a.ts).slice(0,20);
+  $('countTip').textContent = records.length ? `共 ${records.length} 笔` : '';
+  $('homeList').innerHTML = list.length ? list.map(r=>`
+    <div class="card">
+      <div class="icon">${r.icon}</div>
+      <div class="info">
+        <div class="name">${r.cat}${r.note?' · '+esc(r.note):''}</div>
+        <div class="meta">${r.date}</div>
+      </div>
+      <div class="amount ${r.type}">${r.type==='in'?'+':'-'}${r.amount.toFixed(2)}</div>
+      <div class="del" onclick="del(${r.ts})">×</div>
+    </div>`).join('')
+    : `<div class="empty"><div class="big">📒</div><p>还没有记录<br>点击下方 ＋ 记下第一笔吧</p></div>`;
+
+  renderStat(month, so);
+  renderBudget(so);
+}
+function esc(s){ return s.replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])); }
+
+/* 统计页 */
+function renderStat(month, total){
+  const map={};
+  month.filter(r=>r.type==='out').forEach(r=>{ map[r.cat]=(map[r.cat]||0)+r.amount; });
+  const arr=Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  $('statBars').innerHTML = arr.length ? arr.map(([c,v])=>`
+    <div class="bar-row">
+      <div class="bar-top"><span>${c}</span><span class="v">${fmt(v)} · ${total?Math.round(v/total*100):0}%</span></div>
+      <div class="bar"><i style="width:${total?v/total*100:0}%"></i></div>
+    </div>`).join('')
+    : `<div class="empty" style="padding:24px"><p>本月暂无支出数据</p></div>`;
+
+  // 近 7 天
+  const days=[]; let max=0;
+  for(let i=6;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const k=d.toISOString().slice(0,10);
+    const v=records.filter(r=>r.date===k&&r.type==='out').reduce((s,r)=>s+r.amount,0);
+    max=Math.max(max,v); days.push([k.slice(5),v]);
+  }
+  $('weekBars').innerHTML = days.map(([k,v])=>`
+    <div class="bar-row">
+      <div class="bar-top"><span>${k}</span><span class="v">${v?fmt(v):'—'}</span></div>
+      <div class="bar"><i style="width:${max?v/max*100:0}%"></i></div>
+    </div>`).join('');
+}
+
+/* 预算 */
+function renderBudget(spent){
+  const b=Number(localStorage.getItem(BKEY)||0);
+  const box=$('budgetTip');
+  if(!b){ box.innerHTML=''; return; }
+  const left=b-spent, p=Math.min(100,spent/b*100);
+  box.innerHTML=`<div class="bar-wrap">
+    <div class="bar-top"><span>预算 ${fmt(b)}</span><span class="v" style="color:${left<0?'var(--out)':'var(--in)'}">${left<0?'已超支 '+fmt(-left):'剩余 '+fmt(left)}</span></div>
+    <div class="bar"><i style="width:${p}%;${left<0?'background:var(--out)':''}"></i></div>
+  </div>`;
+}
+function saveBudget(){
+  const v=Number($('budgetInput').value);
+  if(!v||v<0) return toast('请输入有效金额');
+  localStorage.setItem(BKEY,v); toast('预算已保存'); render();
+}
+
+/* ============ 交互 ============ */
+function renderCats(){
+  $('catBox').innerHTML = CATS[type].map(([c,e])=>
+    `<div class="${c===cat?'on':''}" onclick="cat='${c}';renderCats()"><span class="e">${e}</span>${c}</div>`).join('');
+}
+function setType(t){
+  type=t; cat='其他';
+  document.querySelectorAll('.seg div').forEach(d=>d.classList.toggle('on',d.dataset.t===t));
+  renderCats();
+}
+function openSheet(){
+  $('date').value=today(); renderCats();
+  $('mask').classList.add('show'); $('sheet').classList.add('show');
+}
+function closeSheet(){ $('mask').classList.remove('show'); $('sheet').classList.remove('show'); }
+
+function save(){
+  const amount=parseFloat($('amount').value);
+  if(!amount||amount<=0) return toast('请输入正确金额');
+  const icon=(CATS[type].find(c=>c[0]===cat)||['其他','📦'])[1];
+  records.push({ ts:Date.now(), type, cat, icon, amount, note:$('note').value.trim(), date:$('date').value||today() });
+  persist(); closeSheet(); render(); toast('已保存 ✓');
+  $('amount').value=''; $('note').value='';
+}
+function del(ts){
+  if(!confirm('删除这条记录？')) return;
+  records=records.filter(r=>r.ts!==ts); persist(); render(); toast('已删除');
+}
+function clearAll(){
+  if(!confirm('确定清空全部数据？此操作不可恢复')) return;
+  records=[]; persist(); render(); toast('已清空');
+}
+function exportData(){
+  if(!records.length) return toast('暂无数据');
+  const rows=[['日期','类型','分类','金额','备注']];
+  [...records].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>
+    rows.push([r.date, r.type==='in'?'收入':'支出', r.cat, r.amount, r.note||'']));
+  const csv='\uFEFF'+rows.map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='记账数据.csv'; a.click();
+}
+
+/* 底部导航切换（多页面流程） */
+document.querySelectorAll('nav .tab[data-p]').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('nav .tab').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+    $('page-'+t.dataset.p).classList.add('on');
+  };
+});
+
+$('today').textContent = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+render();
+</script>
+</body>
+</html>
